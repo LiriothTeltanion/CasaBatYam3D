@@ -84,7 +84,7 @@ node tools/check.mjs
 node --test tools/local-edition.test.mjs
 ```
 
-The second command tests the local pack with throwaway repositories. The first reads the data files without a browser. It confirms that no furnished zone has geometry inside the closed room, that no walkable cell exists there, that all imported modules exist, that the code makes no absolute request to another host, that no file is over 20 MB, and that no local pack is tracked by Git.
+GitHub runs both on every pull request, and a pull request merges only when they pass. The second command tests the local pack with throwaway repositories. The first reads the data files without a browser. It confirms that no furnished zone has geometry inside the closed room, that no walkable cell exists there, that all imported modules exist, that the code makes no absolute request to another host, that no file is over 20 MB, and that no local pack is tracked by Git.
 
 The 15 views were also opened in headless Chromium at 1440 × 900 and 390 × 844. There were no console errors, no missing files and no requests to other hosts. Attempts to enter the closed room by walking, orbiting, cutting the house open and using direct links all stayed outside.
 
