@@ -66,13 +66,25 @@ Then open <http://127.0.0.1:8080/>. Opening `index.html` directly from disk does
 
 Useful parameters: `?calidad=baja|media|alta|ultra` sets the quality, `?noche=1` shows the night, `?weather=rain` shows rain.
 
+## One codebase, with an optional local pack
+
+The house I use at home has one more room. It is not a second project: it is this repository plus a folder called `local-pack/`, which Git ignores and which never leaves my computer.
+
+```bash
+node tools/local-edition.mjs pack ../my-house        # save only what differs from this repository
+node tools/local-edition.mjs build ../my-house-next  # put both together again
+```
+
+The pack remembers the commit it was made from. A later build does a three-way merge, so an improvement made here reaches the house at home and the private room stays. If both sides changed the same lines, the build stops, names the files and writes nothing. Without a pack, the website works as it is.
+
 ## Checks
 
 ```bash
 node tools/check.mjs
+node --test tools/
 ```
 
-This reads the data files without a browser. It confirms that no furnished zone has geometry inside the closed room, that no walkable cell exists there, that all imported modules exist, that the code makes no absolute request to another host, and that no file is over 20 MB.
+The second command tests the local pack with throwaway repositories. The first reads the data files without a browser. It confirms that no furnished zone has geometry inside the closed room, that no walkable cell exists there, that all imported modules exist, that the code makes no absolute request to another host, that no file is over 20 MB, and that no local pack is tracked by Git.
 
 The 15 views were also opened in headless Chromium at 1440 × 900 and 390 × 844. There were no console errors, no missing files and no requests to other hosts. Attempts to enter the closed room by walking, orbiting, cutting the house open and using direct links all stayed outside.
 

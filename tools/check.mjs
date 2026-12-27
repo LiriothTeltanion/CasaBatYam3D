@@ -1,6 +1,7 @@
 // Data checks without a browser: node tools/check.mjs
 // 1. no geometry of a furnished zone inside the closed room  2. walking maps closed there
 // 3. no absolute request to another host in the code  4. every imported module exists  5. no file over 20 MB
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -46,7 +47,7 @@ for (const name of ['paso', 'paseo']) {
 let files = 0, bytes = 0;
 (function walk(dir) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    const f = path.join(dir, e.name); if (e.name === '.git') continue; if (e.isDirectory()) { walk(f); continue; }
+    const f = path.join(dir, e.name); if (e.name === '.git' || e.name === 'local-pack') continue; if (e.isDirectory()) { walk(f); continue; }
     const size = fs.statSync(f).size; files++; bytes += size; if (size > 20e6) problems.push(`${e.name}: over 20 MB`);
     if (!/\.(js|html)$/.test(e.name) || dir.includes('vendor')) continue;
     const text = fs.readFileSync(f, 'utf8');
@@ -54,5 +55,8 @@ let files = 0, bytes = 0;
     for (const [, ref] of text.matchAll(/(?:from\s*|import\s*\(?\s*)["'](\.[^"'`?]+)/g)) if (!fs.existsSync(path.join(dir, ref))) problems.push(`${e.name}: missing ${ref}`);
   }
 })(root);
+// 6. the local pack of a personal edition is never part of the repository
+const tracked = spawnSync('git', ['-C', root, 'ls-files', 'local-pack'], { encoding: 'utf8' });
+if (tracked.stdout?.trim()) problems.push('local-pack is tracked by Git');
 console.log(`${files} files, ${(bytes / 1e6).toFixed(1)} MB`);
 console.log(problems.length ? `FAILED\n${problems.join('\n')}` : 'All checks passed'); process.exitCode = problems.length ? 1 : 0;
