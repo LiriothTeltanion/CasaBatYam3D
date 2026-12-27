@@ -1,4 +1,4 @@
-// node --test tools/   · uses throwaway repositories, never a real pack
+// node --test tools/local-edition.test.mjs   · uses throwaway repositories, never a real pack
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';

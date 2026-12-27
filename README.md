@@ -81,7 +81,7 @@ The pack remembers the commit it was made from. A later build does a three-way m
 
 ```bash
 node tools/check.mjs
-node --test tools/
+node --test tools/local-edition.test.mjs
 ```
 
 The second command tests the local pack with throwaway repositories. The first reads the data files without a browser. It confirms that no furnished zone has geometry inside the closed room, that no walkable cell exists there, that all imported modules exist, that the code makes no absolute request to another host, that no file is over 20 MB, and that no local pack is tracked by Git.
