@@ -3,6 +3,7 @@
 //   node tools/local-edition.mjs build <output folder>   [pack folder]   put both together again
 // The pack keeps the commit it was made from. Later builds do a three-way merge, so a change in the
 // repository reaches the personal edition. A conflict stops the build and nothing is written.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,7 +15,9 @@ const pack = path.resolve(packArg ?? path.join(root, 'local-pack')), filesDir = 
 const TEXT = /\.(js|mjs|json|html|css|svg|md|txt)$/;
 const stop = (message) => { console.error(message); process.exit(1); };
 const git = (...args) => execFileSync('git', ['-C', root, ...args], { maxBuffer: 1 << 28 });
-const list = (commit) => git('ls-tree', '-r', '-z', '--name-only', commit).toString('utf8').split('\0').filter(Boolean);
+/** Every file of a commit with its blob id, so equal files are found without reading them from Git. */
+const list = (commit) => new Map(git('ls-tree', '-r', '-z', commit).toString('utf8').split('\0').filter(Boolean).map((line) => { const [info, file] = line.split('\t'); return [file, info.split(' ')[2]]; }));
+const blobId = (data) => crypto.createHash('sha1').update(`blob ${data.length}\0`).update(data).digest('hex');
 const show = (commit, file) => git('cat-file', 'blob', `${commit}:${file}`);
 const walk = (dir, at = '') => fs.readdirSync(path.join(dir, at), { withFileTypes: true }).flatMap((e) => {
   const file = at ? `${at}/${e.name}` : e.name;
@@ -36,14 +39,14 @@ function merge(mine, base, theirs) {
 
 function makePack() {
   if (fs.existsSync(pack)) stop(`${pack} already exists. Move it first, so an older pack is never overwritten.`);
-  const base = git('rev-parse', 'HEAD').toString().trim(), here = new Set(list(base)), own = walk(target), mine = new Set(own);
+  const base = git('rev-parse', 'HEAD').toString().trim(), here = list(base), own = walk(target), mine = new Set(own);
   let kept = 0, bytes = 0;
   for (const file of own) {
     const data = fs.readFileSync(path.join(target, file));
-    if (here.has(file) && data.equals(show(base, file))) continue;
+    if (here.get(file) === blobId(data)) continue;
     write(path.join(filesDir, file), data); kept++; bytes += data.length;
   }
-  const without = [...here].filter((file) => !mine.has(file));
+  const without = [...here.keys()].filter((file) => !mine.has(file));
   write(manifest, `${JSON.stringify({ base, without }, null, 1)}\n`);
   console.log(`Pack: ${kept} files, ${(bytes / 1e6).toFixed(1)} MB. ${own.length - kept} files come from the repository.`);
 }
@@ -52,14 +55,14 @@ function build() {
   if (!fs.existsSync(manifest)) stop(`No local pack in ${pack}. The repository works without one.`);
   if (fs.existsSync(target) && fs.readdirSync(target).length) stop(`${target} is not empty. Choose a new folder.`);
   const { base, without } = JSON.parse(fs.readFileSync(manifest, 'utf8')), head = git('rev-parse', 'HEAD').toString().trim();
-  const before = new Set(list(base)), now = new Set(list(head)), skip = new Set(without), own = new Set(walk(filesDir)), out = new Map(), conflicts = [];
+  const before = list(base), now = list(head), skip = new Set(without), own = new Set(walk(filesDir)), out = new Map(), conflicts = [];
   // A file that is new in the repository is included. Files the personal edition left out stay out.
-  for (const file of now) if (!own.has(file) && !skip.has(file)) out.set(file, show(head, file));
+  for (const file of now.keys()) if (!own.has(file) && !skip.has(file)) out.set(file, show(head, file));
   let merged = 0;
   for (const file of own) {
-    const mine = fs.readFileSync(path.join(filesDir, file)), a = before.has(file) && show(base, file), b = now.has(file) && show(head, file);
-    if (!b || (a && a.equals(b))) { out.set(file, mine); continue; }
-    const result = a && TEXT.test(file) ? merge(mine, a, b) : null;
+    const mine = fs.readFileSync(path.join(filesDir, file)), a = before.get(file), b = now.get(file);
+    if (!b || a === b) { out.set(file, mine); continue; }
+    const result = a && TEXT.test(file) ? merge(mine, show(base, file), show(head, file)) : null;
     if (result) { out.set(file, result); merged++; } else conflicts.push(file);
   }
   if (conflicts.length) stop(`Nothing was written. These files changed on both sides:\n  ${conflicts.join('\n  ')}`);
