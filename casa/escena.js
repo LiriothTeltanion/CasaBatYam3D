@@ -55,6 +55,34 @@ export async function crearEscena({ canvas, calidad, avance = () => { } }) {
   const col = matriz(S, true, an), nr = matriz(S, false, an), capa = async (dst, i, nombre, suf, ext) => poner(dst, i, await imagen(`${D}tex/${nombre}_${suf}${CH.has(nombre) ? '-m' : sx}.${ext}`), S);
   const tareas = []; mat.capas.forEach((c, i) => { if (!SC.has(c)) tareas.push(capa(col, i, c, 'c', 'webp')); tareas.push(capa(nr, i, c, 'nr', 'avif')); });
   const plana = async (url, srgb, an) => { const t = new T.Texture(await imagen(url)); t.flipY = false; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = an; t.needsUpdate = true; return t; };
+  // Optional local surface set. Only High and Ultra fetch the originals.
+  // Do not compile a half-loaded material if a server is missing a file.
+  ajustes.mineral = false;
+  if (alta && renderer.capabilities.maxTextures >= 16 && renderer.capabilities.maxTextureSize >= 4096) {
+    const sources = [
+      ['uShellStone', 'white_sandstone_blocks_02_diff_2k', true],
+      ['uShellRelief', 'white_sandstone_blocks_02_nor_gl_2k', false],
+      ['uLimewash', 'white_plaster_rough_01_nor_gl_2k', false],
+      ['uTeak', 'teak_veneer_diff_4k', true],
+      ['uTeakRelief', 'teak_veneer_nor_gl_2k', false],
+    ];
+    const load = async ([key, file, color]) => {
+      const map = await plana(D + 'mineral/' + file + '.jpg', color, an);
+      map.name = file;
+      map.wrapS = map.wrapT = T.RepeatWrapping;
+      return [key, map];
+    };
+    tareas.push(Promise.allSettled(sources.map(load)).then(results => {
+      const complete = results.every(item => item.status === 'fulfilled');
+      for (const item of results) {
+        if (item.status !== 'fulfilled') continue;
+        const [key, map] = item.value;
+        if (complete) U[key] = { value: map };
+        else { map.image.close?.(); map.dispose(); }
+      }
+      ajustes.mineral = complete;
+    }));
+  }
   const paginas = Array.from({ length: 7 }, () => ({})), hay = new Set(Object.keys(luzInfo.media).map((k) => +k.slice(1)));
   for (const i of hay) for (const s of ['a', 'b']) tareas.push(plana(`${D}luz/${s}${i}${baja ? '-m' : ''}.avif`, false, 4).then((t) => { paginas[i][s] = t; }));
   let arte; tareas.push(plana(`${D}tex/arte${sx}.webp`, true, an).then((t) => { arte = t; })); const archivos = (baja ? [1, 2] : [0, 1, 2]).map((l) => [l, leerGeo(`${D}${['alta', 'baja', 'lejos'][l]}.geo.gz`)]); for (const a of archivos) tareas.push(a[1]); total = tareas.length; await Promise.all(tareas.map(paso));

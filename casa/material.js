@@ -8,6 +8,9 @@ export const U = {                                              // uniforms shar
 };
 
 const DEC = /* glsl */`
+#ifdef MINERAL
+uniform sampler2D uShellStone, uShellRelief, uLimewash, uTeak, uTeakRelief;
+#endif
 uniform sampler2DArray uCol, uNr; uniform sampler2D uArte, uLA, uLB; uniform float uChica, uA, uLamp, uPant, uCorte, uT, uLluvia, uSolK, uOcl, uGan, uSat; uniform vec2 uMx; uniform vec3 uTapiz[2]; uniform vec3 uCielo, uTapa, uSolD, uCajaA, uCajaB, uCajaP;
 varying vec2 vTuv, vLuv; varying vec4 vTin; varying vec3 vWp; flat varying vec4 vM1, vM2;
 float hh(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
@@ -22,6 +25,57 @@ vec2 q = vTuv / vM1.yz; if ((fl & 64) != 0) q *= uChica; vec2 qx = dFdx(q), qy =
 vec3 nr = vec3(.5, .5, .55), tinte = vTin.rgb * vTin.rgb, emision = vec3(0.);
 if (vM1.x < -.5) { vec4 a = textureGrad(uArte, qf, qfx, qfy); diffuseColor.rgb = a.rgb * tinte; nr.z = .6; }
 else { diffuseColor.rgb = tinte; if (vM2.x > 0.) diffuseColor.rgb *= textureGrad(uCol, vec3(qf, vM1.x), qfx, qfy).rgb * vM2.x; nr = textureGrad(uNr, vec3(qf, vM1.x), qfx, qfy).rgb; }
+#ifdef MINERAL
+  // Tile in metres, independently of each mesh's packed lightmap chart.
+  // Grain runs along each board, and masonry courses line up across seams.
+  vec3 faceN = normalWorld();
+  float layerId = vM1.x;
+  vec2 wallUV = vec2(vWp.x+vWp.z, -vWp.y) / 2.24;
+  vec2 blockUV = abs(faceN.y)>.65 ? vWp.xz*.41 : wallUV;
+  vec2 texDX = dFdx(blockUV), texDY = dFdy(blockUV);
+  vec2 plankUV = vec2(qf.x*.58, qf.y*.38);
+  vec2 woodDX = dFdx(plankUV), woodDY = dFdy(plankUV);
+  float coverage = 1.-smoothstep(11.,45.,distance(cameraPosition,vWp));
+  bool stone = abs(layerId-1.)<.1;
+  bool plaster = abs(layerId)<.1 || abs(layerId-23.)<.1;
+  bool timber = (layerId > 2.9 && layerId < 6.1);
+  bool facade = abs(faceN.y)<.15 && vWp.z>4.59 && vWp.z<4.93 && vWp.y<2.65;
+  if ((stone || (plaster && facade)) && vM2.x>.0) {
+    vec3 stoneColor = textureGrad(uShellStone,blockUV,texDX,texDY).rgb;
+    vec2 grit = textureGrad(uShellRelief,blockUV,texDX,texDY).xy;
+    float weight = (abs(faceN.y)>.65 ? .43 : .84)*coverage;
+    diffuseColor.rgb = mix(diffuseColor.rgb, stoneColor*vec3(1.18,1.23,1.24)*mix(vec3(1.),tinte,.26),weight);
+    nr.xy = mix(nr.xy, .5+(grit-.5)*1.4, weight);
+    nr.z = mix(nr.z,.79,weight);
+  } else if (plaster && vM2.x>.0) {
+    vec2 lime = textureGrad(uLimewash,blockUV*1.42,texDX*1.42,texDY*1.42).rg-.5;
+    nr.xy += lime*1.8*coverage;
+    diffuseColor.rgb *= (1.+(.62*lime.x-.39*lime.y)*coverage)*vec3(1.062,1.038,1.015);
+  } else if (timber) {
+    vec3 veneer = textureGrad(uTeak,plankUV,woodDX,woodDY).rgb;
+    float grain = clamp(dot(veneer,vec3(.83,1.75,.4)),.42,1.42);
+    float varnish = coverage*(layerId>5.5 ? .92 : .58);
+    vec2 fibres = textureGrad(uTeakRelief,plankUV,woodDX,woodDY).rg-.5;
+    diffuseColor.rgb *= mix(vec3(1.), vec3(1.15,1.06,.92) * (.12+grain*1.24),varnish);
+    nr.xy += fibres*varnish;
+    nr.z = mix(nr.z,.41+.24*(1.-grain),varnish);
+  }
+  // Small glazed tesserae: pale joints, irregular cobalt tiles and a double
+  // waterline border. Derivatives keep the pattern quiet at oblique angles.
+  if (abs(layerId-16.)<.1) {
+    vec2 tile = (abs(faceN.y)>.7 ? vWp.xz : vec2(vWp.x+vWp.z,vWp.y+.17)) * 23.;
+    vec2 edge = min(fract(tile),1.-fract(tile));
+    float aa = clamp(max(fwidth(tile.x),fwidth(tile.y)),.001,.85);
+    float joint = (1.-smoothstep(.021,.038+aa*.6,min(edge.x,edge.y)))*(1.-smoothstep(.37,.83,aa));
+    float fired = hh(floor(tile));
+    vec3 glaze = mix(vec3(.009,.108,.179),vec3(.027,.47,.48),.24+.74*fired);
+    if (abs(faceN.y)<.6 && abs(vWp.y+.257)<.087) {
+      glaze = mod(floor(tile.x)+floor(tile.y),2.)<1. ? vec3(.03,.105,.19) : vec3(.54,.76,.7);
+    }
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(glaze,vec3(.45,.60,.53),joint),.72*coverage);
+    nr.z = mix(.16+.24*fired,.82,joint);
+  }
+#endif
 if ((fl & 16) != 0) {                                           // outdoor surfaces: broad tone changes, rain marks and dust near the ground
   vec2 w = abs(normalWorld().y) > .7 ? vWp.xz : vec2(vWp.x + vWp.z, vWp.y); float m = vn(w * .55) * .6 + vn(w * 1.7 + 7.) * .4, f = smoothstep(.55, -.08, vWp.y) * (1. - abs(normalWorld().y)); diffuseColor.rgb *= (.93 + .13 * m) * mix(vec3(1.), vec3(.83, .80, .74), f * (.35 + .65 * vn(w * vec2(2.2, 5.))));
 }
@@ -129,11 +183,11 @@ uniform vec4 uM1[${U.uM1.value.length}], uM2[${U.uM2.value.length}]; varying vec
   .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = nm.xyz; int mi = int(nm.w * 127. + .5); vM1 = uM1[mi]; vM2 = uM2[mi]; vTuv = tuv; vTin = tin;\n#ifdef CASA\nvLuv = luv;\n#endif')
   .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix * vec4(position, 1.)).xyz;');
 
-export const ajustes = { relieve: true };                      // relief lit by the surroundings (not on phones)
+export const ajustes = { relieve: true, mineral: false };                      // relief lit by the surroundings (not on phones)
 
 /** Material of one lightmap page. caja = {a, b, p, env} for rooms. */
 export function materialCasa({ la, lb, env = null, caja = null, ocl = .5, doble = false }) {
-  const m = new T.MeshStandardMaterial({ color: 0xffffff, side: doble ? T.DoubleSide : T.FrontSide }); m.shadowSide = T.DoubleSide; m.envMap = env; m.defines = { ...m.defines, CASA: '' }; if (caja) m.defines.CAJA = ''; else if (privateGarden) m.defines.COSTA = ''; if (ajustes.relieve) m.defines.RELIEVE = ''; m.extensions = {};
+  const m = new T.MeshStandardMaterial({ color: 0xffffff, side: doble ? T.DoubleSide : T.FrontSide }); m.shadowSide = T.DoubleSide; m.envMap = env; m.defines = { ...m.defines, CASA: '' }; if (caja) m.defines.CAJA = ''; else if (privateGarden) m.defines.COSTA = ''; if (ajustes.relieve) m.defines.RELIEVE = ''; if (ajustes.mineral) m.defines.MINERAL = ''; m.extensions = {};
   const v = (a) => ({ value: new T.Vector3(...(a || [0, 0, 0])) }); m.userData.u = { uLA: { value: la }, uLB: { value: lb }, uOcl: { value: ocl }, uCajaA: v(caja?.a), uCajaB: v(caja?.b), uCajaP: v(caja?.p) };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, m.userData.u); s.vertexShader = vertice(s.vertexShader);
@@ -213,6 +267,7 @@ export function materialCristal(env) {
 
 export function materialAgua(env) {
   const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: .03, metalness: 0, transparent: true, depthWrite: false, envMap: env }); m.blending = T.CustomBlending; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcAlphaFactor; m.blendEquation = T.AddEquation;
+  if (ajustes.mineral) m.defines.MINERAL = '';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uCorte: U.uCorte, uM1: U.uM1, uM2: U.uM2, uT: U.uT, uCielo: U.uCielo, uLluvia: U.uLluvia }); s.vertexShader = vertice(s.vertexShader);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; uniform float uT, uLluvia; uniform vec3 uCielo;
@@ -230,7 +285,16 @@ export function materialAgua(env) {
         if(uLluvia>.015)g+=sqrt(uLluvia)*(impact(p*4.1)+.72*impact(p.yx*5.3+.47));
         return g; }`)
       .replace('#include <normal_fragment_maps>', 'vec2 og = ond(vWp.xz); normal = normalize((viewMatrix * vec4(normalize(vec3(-og.x, 1., -og.y)), 0.)).xyz);')
-      .replace('#include <opaque_fragment>', `float fv = .02 + .98 * pow(1. - saturate(dot(normal, normalize(vViewPosition))), 5.); vec3 es = reflectedLight.directSpecular + reflectedLight.indirectSpecular; gl_FragColor = vec4(es * (1.77+.56*fv) + vec3(.003,.065,.071) * (uCielo + vec3(.08)) + vec3(.14,.52,.56)*pow(smoothstep(.055,.099,length(og)),3.)*.16, clamp(.235 + fv, 0., 1.));`);
+      .replace('#include <opaque_fragment>', `float fv = .02 + .98 * pow(1. - saturate(dot(normal, normalize(vViewPosition))), 5.); vec3 es = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
+        #ifdef MINERAL
+        vec3 ray = reflect(normalize(vWp-cameraPosition),normalize(vec3(-og.x,1.,-og.y)));
+        float skyPatch = smoothstep(.22,.69,ray.y)*smoothstep(-.13,.43,ray.x+.23*ray.z);
+        vec2 hit = vWp.xz + ray.xz*((2.72-vWp.y)/max(.05,ray.y));
+        vec2 edge = smoothstep(vec2(0.),vec2(.12),min(hit-vec2(-3.38,4.85),vec2(1.60,7.1)-hit));
+        float ribs = smoothstep(.68,.95,cos((hit.x+.21)*21.));
+        es += skyPatch*(.04+.35*fv)*(1.-.85*edge.x*edge.y*ribs)*vec3(.38,.76,.89)*uCielo;
+        #endif
+        gl_FragColor = vec4(es * (2.17+.71*fv) + vec3(.003,.065,.071) * (uCielo + vec3(.08)) + vec3(.14,.52,.56)*pow(smoothstep(.055,.099,length(og)),3.)*.16, clamp(.235 + fv, 0., 1.));`);
   };
   m.customProgramCacheKey = () => 'agua'; return m;
 }

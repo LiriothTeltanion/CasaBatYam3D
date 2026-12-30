@@ -129,6 +129,31 @@ export function coastalDetails(T, scene, U, quality, skip = new Set()) {
   function leaf(b,p,w,h,a,tilt,tint){
     const n=b.p.length/3;
     const x=cos(a),z=sin(a), tip=V(x*h,tilt*h,z*h);
+    // Each blade is a ruled, folded surface. The central rib and the
+    // tapered bract curl independently while the stem position stays fixed.
+    if ((fine || quality==='alta') && b===leaves) {
+      const petal = tint.r > tint.g*1.35;
+      const steps=fine?6:4, twist=sin(p.y*51+p.x*23);
+      const normal=V(-x*tilt,1,-z*tilt).normalize();
+      const across=V(-z,0,x);
+      const scale=petal?1.44:1.06;
+      const blade = tint.clone().multiplyScalar(petal?1.43:.84);
+      for(let i=0;i<=steps;i++){
+        const t=i/steps, bell=sin(t*Math.PI);
+        const width=w*scale*(.012+Math.pow(Math.max(0,bell),petal?.68:.87)*(1.21-.36*t));
+        const axial=p.clone().addScaledVector(tip,t*scale).addScaledVector(normal,w*(.4*bell+(petal?.68:-.38)*t*t));
+        for(let j=-1;j<=1;j++){
+          const v=axial.clone().addScaledVector(across,j*width).addScaledVector(normal,
+            width*(.31*twist*(t-.3)*j + (petal?.5:-.48)*Math.abs(j)));
+          const light=(.48+.62*t+.16*bell)*(j===0?1.18:.88+.12*twist*j);
+          vertex(b,v,blade.clone().multiplyScalar(light));
+          if(j===1||i===steps)continue;
+          const a0=n+3*i+j+1;
+          b.idx.push(a0,a0+1,a0+3,a0+3,a0+1,a0+4);
+        }
+      }
+      return;
+    }
     const mid=p.clone().addScaledVector(tip,.46),side=V(-z*w,-w*.38,x*w);
     if(high){
       // Two curved sides meet at a central ridge. The underside is darker near the stem.
@@ -186,6 +211,79 @@ export function coastalDetails(T, scene, U, quality, skip = new Set()) {
     for(let i=0;i<24;i++){
       stem(garden,dark,at(i/24),at((i+1)/24),.006);
       if(i%2){const p=at(i/24);box(garden,dark,p.x,p.y-.046,p.z,.029,.085,.029);piece(lamps,bulb,light,p.x,p.y-.10,p.z,.033,.044,.033)}
+    }
+  }
+  if (fine || quality==='alta') {
+    // Preserve the layout and random stream of the old garden. The hanging
+    // clusters use their own sequence, with lighter flowers at the shoot tips.
+    let shoot=730;
+    const next=()=>((shoot=Math.imul(1664525,shoot)+1013904223>>>0)/4294967296);
+    const bracts=[0xff356a,0xdf134b,0xff668f,0xffafaf,0xff7049];
+    const pollen=color(0xffde8c,1.8);
+    for(let i=0;i<24;i++){
+      const x=-3.37+i*.211, z=6.92+.12*cos(i);
+      const length=.29+next()*.32+.27*(.5+.5*cos(i*1.8));
+      let start=V(x,2.80,z);
+      const steps=fine?10:7;
+      for(let j=1;j<=steps;j++){
+        const t=j/steps, a=i*2.32+j*2.39;
+        const p=V(x+.092*sin(6*t+i),2.8-t*length,z+.17*t+.08*sin(a)*t);
+        stem(garden,wood,start,p,.007-.003*t);start=p;
+        for(let k=0;k<3;k++)leaf(leaves,p,.037,.114,a+k*2.1,-.31+next()*.65,color(greens[(i+k+j)%5],1.05));
+        if(j<3||next()<.16)continue;
+        for(let k=0;k<(fine?3:2);k++){
+          const angle=a+2.1*k;
+          const q=p.clone().add(V(.075*cos(angle),.05*next(),.075*sin(angle)));
+          stem(garden,color(0x826536),p,q,.0028);
+          const tone=bracts[Math.floor(next()*bracts.length)];
+          for(let f=0;f<3;f++)leaf(leaves,q,.025,.05,angle+2.094*f,.25+next()*.8,color(tone,.92+.53*t));
+          piece(leaves,bulb,pollen,q.x,q.y+.024,q.z,.007,.012,.007);
+        }
+      }
+    }
+    // Wall-mounted herb boxes sit just below the upper sills, clear of
+    // the pivot screens. Use the same batches and the independent seed.
+    for(const [x,y,w] of [[-5.15,3.23,3.12],[-.65,3.15,3.22]]){
+      const ceramic=color(0xa65030), lip=color(0xda9160), earth=color(0x47362c);
+      box(garden,ceramic,x,y,4.943,w,.19,.339);
+      box(garden,lip,x,y+.087,4.943,w+.032,.046,.363);
+      box(garden,earth,x,y+.111,4.943,w-.05,.012,.297);
+      for(const offset of [-.41,-.14,.14,.41]){
+        box(garden,dark,x+w*offset,y-.105,4.94,.029,.03,.39);
+        box(garden,dark,x+w*offset,y,5.131,.029,.238,.019);
+      }
+      for(let k=0;k<32;k++){
+        const ox=x+w*((k+.5)/32-.5), root=V(ox,y+.11,4.96);
+        const top=V(ox+.026*sin(k*2),y+.19+next()*.125,4.99+next()*.095);
+        stem(garden,color(0x52632b),root,top,.005);
+        for(let j=0;j<9;j++){
+          const a=2.4*j+k*.81;
+          const p=root.clone().lerp(top,(j+1)/9);
+          leaf(leaves,p,.033,.135,a,-.47+next()*1.4,color(greens[(k+j)%5],1.38));
+        }
+        if(k%3===1){
+          const bud=top.clone().add(V(.03,.051,.021));
+          stem(garden,wood,top,bud,.003);
+          for(let j=0;j<6;j++)leaf(leaves,bud,.019,.037,j*TAU/6,.28,color(k%2?0xf94e38:0xffdfa9));
+          piece(leaves,bulb,pollen,bud.x,bud.y+.01,bud.z,.013,.012,.013);
+        }
+      }
+    }
+    // A pair of bell-shaped copper pendants. Rings and the alternating
+    // oblique ribs are geometry, so each casts its own shadow on the deck.
+    const copper=color(0xc47737), aged=color(0x694327);
+    for(const x of [-2.51,.66]){
+      const z=6.12, top=2.48;
+      stem(garden,aged,V(x,2.73,z),V(x,top,z),.009);
+      const profile=t=>.043+.118*Math.sin(t*1.87)**.91;
+      const rim=(t,a)=>V(x+profile(t)*cos(a),top-.252*t,z+profile(t)*sin(a));
+      for(const t of [0,.24,.75,1])for(let j=0;j<36;j++)
+        stem(garden,copper,rim(t,j*TAU/36),rim(t,(j+1)*TAU/36),.005);
+      for(let j=0;j<24;j++)for(let k=0;k<7;k++){
+        const pt=t=>rim(t,j*TAU/24+(j%2?-.42:.42)*t);
+        stem(garden,j%2?aged:copper,pt(k/7),pt((k+1)/7),.0036);
+      }
+      piece(lamps,globe,light,x,top-.13,z,.067,.094,.067);
     }
   }
   box(edge,light,6.86,3.065,4.435,3.49,.025,.03);

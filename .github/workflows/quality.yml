@@ -28,4 +28,4 @@ jobs:
       - name: Check scripts, data files and the closed room
         run: node tools/check.mjs
       - name: Test the local pack tool
-        run: node --test tools/local-edition.test.mjs
+        run: node --test tools/local-edition.test.mjs tools/coast.test.mjs
