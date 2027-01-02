@@ -30,6 +30,15 @@ A seaside house you can walk through in the browser: garden, pool, living room, 
 
 ## At a glance
 
+<p align="center"><sub>Refined mechanical illustration, V2.</sub></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/chapters/v2/seaside-still.svg">
+    <img src="docs/readme/chapters/v2/seaside.svg" width="100%" alt="A fictional coastal model with a courtyard pool and windows; it is a concept illustration, not a real house plan. Refined dimensional V2 with a mechanical teaching animation; concept illustration.">
+  </picture>
+</p>
+<p align="center"><sub>Earlier V1 study, preserved.</sub></p>
+
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/chapters/seaside-still.svg">
@@ -50,6 +59,15 @@ A seaside house you can walk through in the browser: garden, pool, living room, 
 | Network | Only files from this repository are requested |
 
 ## How it works
+
+<p align="center"><sub>Refined mechanical illustration, V2.</sub></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/chapters/v2/geometry-still.svg">
+    <img src="docs/readme/chapters/v2/geometry.svg" width="100%" alt="Three isometric sampling blocks increase mesh density, illustrating progressive loading, not actual room geometry. Refined dimensional V2 with a mechanical teaching animation; concept illustration.">
+  </picture>
+</p>
+<p align="center"><sub>Earlier V1 study, preserved.</sub></p>
 
 <p align="center">
   <picture>
@@ -83,6 +101,15 @@ Useful parameters: `?calidad=baja|media|alta|ultra` sets the quality, `?noche=1`
 
 ## One codebase, with an optional local pack
 
+<p align="center"><sub>Refined mechanical illustration, V2.</sub></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/chapters/v2/boundary-still.svg">
+    <img src="docs/readme/chapters/v2/boundary.svg" width="100%" alt="Abstract boundary illustration, not a floor plan. The excluded region is locked and the visible path never enters it. Refined dimensional V2 with a mechanical teaching animation; concept illustration.">
+  </picture>
+</p>
+<p align="center"><sub>Earlier V1 study, preserved.</sub></p>
+
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/chapters/boundary-still.svg">
@@ -100,6 +127,15 @@ node tools/local-edition.mjs build ../my-house-next  # put both together again
 The pack remembers the commit it was made from. A later build does a three-way merge, so an improvement made here reaches the house at home and the private room stays. If both sides changed the same lines, the build stops, names the files and writes nothing. Without a pack, the website works as it is.
 
 ## Checks
+
+<p align="center"><sub>Refined mechanical illustration, V2.</sub></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/chapters/v2/lightmaps-still.svg">
+    <img src="docs/readme/chapters/v2/lightmaps.svg" width="100%" alt="Fictional interior cutaway showing a sun patch through a window and a warm lamp that changes brightness. Refined dimensional V2 with a mechanical teaching animation; concept illustration.">
+  </picture>
+</p>
+<p align="center"><sub>Earlier V1 study, preserved.</sub></p>
 
 <p align="center">
   <picture>
